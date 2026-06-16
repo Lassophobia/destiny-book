@@ -1,0 +1,6 @@
+# 命运之书 · 服务器端 Python 依赖
+# 安装方式: pip install -r requirements_server.txt
+
+flask>=2.0
+requests>=2.25
+waitress>=2.0

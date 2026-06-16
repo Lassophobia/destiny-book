@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>命运之书 · 欢迎</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700;900&family=ZCOOL+XiaoWei&display=swap');
+
+:root {
+  --gold: #c9a050;
+  --gold-light: #e8c97a;
+  --gold-bright: #f5d76e;
+  --gold-deep: #a07828;
+  --bg: #0a0a14;
+  --panel: #12122a;
+  --card: #1a1a35;
+  --border: #2a2a4a;
+  --text: #d0c8b8;
+  --text-dim: #8888a0;
+  --text-bright: #f0ead6;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: 'Noto Serif SC', 'Microsoft YaHei', serif;
+  background: var(--bg);
+  color: var(--text);
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+}
+
+/* ===== CANVAS BACKGROUND ===== */
+#nebulaCanvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* ===== FLOATING GOLD PARTICLES ===== */
+#goldCanvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* ===== MAIN CONTENT ===== */
+.welcome-container {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 900px;
+  width: 100%;
+  padding: 20px;
+}
+
+/* ===== BOOK VISUAL ===== */
+.book-visual {
+  position: relative;
+  width: 120px;
+  height: 150px;
+  margin-bottom: 28px;
+  animation: bookReveal 1.5s ease-out forwards, bookBreathe 4s ease-in-out 1.5s infinite;
+  opacity: 0;
+}
+
+@keyframes bookReveal {
+  0% { opacity: 0; transform: translateY(20px) scale(0.92); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes bookBreathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.03); }
+}
+
+/* Book body - SVG drawn */
+.book-body {
+  position: absolute;
+  inset: 0;
+}
+
+/* Glow behind book */
+.book-glow {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 200px;
+  height: 200px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(201,160,80,0.15) 0%, rgba(201,160,80,0.05) 40%, transparent 70%);
+  animation: glowPulse 3s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes glowPulse {
+  0%, 100% { opacity: 0.6; transform: translate(-50%, -50%) scale(1); }
+  50% { opacity: 1; transform: translate(-50%, -50%) scale(1.15); }
+}
+
+/* ===== TITLE ===== */
+.welcome-title {
+  font-family: 'ZCOOL XiaoWei', 'Noto Serif SC', serif;
+  font-size: 52px;
+  font-weight: 700;
+  letter-spacing: 12px;
+  background: linear-gradient(90deg, #b8922e 0%, #e8c97a 25%, #fff5d4 50%, #e8c97a 75%, #b8922e 100%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  animation: goldShimmer 5s linear infinite;
+  margin-bottom: 6px;
+  opacity: 0;
+  animation: bookReveal 1.2s ease-out 0.3s forwards, goldShimmer 5s linear 1.5s infinite;
+}
+
+.welcome-subtitle {
+  font-size: 13px;
+  color: rgba(201,160,80,0.35);
+  letter-spacing: 6px;
+  font-weight: 400;
+  margin-bottom: 24px;
+  opacity: 0;
+  animation: fadeInUp 0.8s ease-out 0.6s forwards;
+}
+
+@keyframes goldShimmer {
+  0% { background-position: 200% 50%; }
+  100% { background-position: -200% 50%; }
+}
+
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ===== SLOGAN ===== */
+.welcome-slogan {
+  font-size: 15px;
+  color: rgba(208,200,184,0.65);
+  line-height: 1.9;
+  text-align: center;
+  margin-bottom: 40px;
+  letter-spacing: 1px;
+  opacity: 0;
+  animation: fadeInUp 0.8s ease-out 0.9s forwards;
+}
+
+.welcome-slogan strong {
+  color: var(--gold-light);
+  font-weight: 600;
+}
+
+/* ===== DIVIDER ===== */
+.welcome-divider {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 360px;
+  margin-bottom: 36px;
+  opacity: 0;
+  animation: fadeInUp 0.6s ease-out 1.1s forwards;
+}
+
+.welcome-divider .line {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(201,160,80,0.25), transparent);
+}
+
+.welcome-divider .diamond {
+  width: 6px;
+  height: 6px;
+  background: var(--gold);
+  transform: rotate(45deg);
+  opacity: 0.5;
+}
+
+/* ===== FEATURE CARDS ===== */
+.features-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  width: 100%;
+  max-width: 780px;
+  margin-bottom: 44px;
+}
+
+.feature-card {
+  background: rgba(18,18,42,0.65);
+  border: 1px solid rgba(42,42,74,0.6);
+  border-radius: 12px;
+  padding: 22px 18px;
+  text-align: center;
+  cursor: default;
+  transition: all 0.35s ease;
+  backdrop-filter: blur(6px);
+  opacity: 0;
+  position: relative;
+  overflow: hidden;
+}
+
+.feature-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 0%, rgba(201,160,80,0.06) 0%, transparent 70%);
+  opacity: 0;
+  transition: opacity 0.35s;
+}
+
+.feature-card:hover {
+  border-color: rgba(201,160,80,0.4);
+  transform: translateY(-4px);
+  box-shadow: 0 8px 32px rgba(0,0,0,0.4), 0 0 20px rgba(201,160,80,0.08);
+}
+
+.feature-card:hover::before {
+  opacity: 1;
+}
+
+.feature-card:nth-child(1) { animation: fadeInUp 0.6s ease-out 1.2s forwards; }
+.feature-card:nth-child(2) { animation: fadeInUp 0.6s ease-out 1.35s forwards; }
+.feature-card:nth-child(3) { animation: fadeInUp 0.6s ease-out 1.5s forwards; }
+.feature-card:nth-child(4) { animation: fadeInUp 0.6s ease-out 1.65s forwards; }
+.feature-card:nth-child(5) { animation: fadeInUp 0.6s ease-out 1.8s forwards; }
+.feature-card:nth-child(6) { animation: fadeInUp 0.6s ease-out 1.95s forwards; }
+
+.feature-icon {
+  font-size: 28px;
+  margin-bottom: 10px;
+  display: block;
+  position: relative;
+  z-index: 1;
+}
+
+.feature-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--gold-light);
+  letter-spacing: 2px;
+  margin-bottom: 8px;
+  position: relative;
+  z-index: 1;
+}
+
+.feature-desc {
+  font-size: 12px;
+  color: var(--text-dim);
+  line-height: 1.7;
+  position: relative;
+  z-index: 1;
+}
+
+/* ===== CTA BUTTON ===== */
+.cta-wrap {
+  opacity: 0;
+  animation: fadeInUp 0.8s ease-out 2.2s forwards;
+}
+
+.cta-btn {
+  position: relative;
+  display: inline-block;
+  font-family: 'ZCOOL XiaoWei', 'Noto Serif SC', serif;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 6px;
+  color: #120c06;
+  background: linear-gradient(135deg, var(--gold-deep), var(--gold-light), var(--gold-bright), var(--gold));
+  background-size: 300% 300%;
+  padding: 14px 52px;
+  border-radius: 8px;
+  border: none;
+  cursor: pointer;
+  transition: all 0.35s ease;
+  box-shadow: 0 4px 24px rgba(201,160,80,0.25);
+  animation: ctaGradient 4s ease-in-out infinite, ctaPulse 2.5s ease-in-out infinite;
+}
+
+@keyframes ctaGradient {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+@keyframes ctaPulse {
+  0%, 100% { box-shadow: 0 4px 24px rgba(201,160,80,0.25); }
+  50% { box-shadow: 0 4px 40px rgba(201,160,80,0.4), 0 0 60px rgba(201,160,80,0.12); }
+}
+
+.cta-btn:hover {
+  transform: translateY(-3px) scale(1.03);
+  box-shadow: 0 8px 48px rgba(201,160,80,0.45), 0 0 80px rgba(201,160,80,0.15);
+}
+
+.cta-btn:active {
+  transform: translateY(-1px) scale(1.01);
+}
+
+/* ===== BOTTOM HINT ===== */
+.bottom-hint {
+  position: fixed;
+  bottom: 32px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 12px;
+  color: rgba(136,136,160,0.4);
+  letter-spacing: 2px;
+  z-index: 2;
+  opacity: 0;
+  animation: fadeInUp 0.6s ease-out 2.8s forwards, hintBlink 2.5s ease-in-out 3.5s infinite;
+}
+
+@keyframes hintBlink {
+  0%, 100% { opacity: 0.4; }
+  50% { opacity: 0.15; }
+}
+
+/* ===== CLICK RIPPLE ===== */
+.ripple {
+  position: fixed;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(201,160,80,0.3) 0%, transparent 70%);
+  pointer-events: none;
+  z-index: 3;
+  animation: rippleExpand 0.8s ease-out forwards;
+}
+
+@keyframes rippleExpand {
+  0% { width: 0; height: 0; opacity: 1; }
+  100% { width: 300px; height: 300px; opacity: 0; }
+}
+
+/* ===== TRANSITION OUT ===== */
+.welcome-container.leaving {
+  animation: leaveOut 0.8s ease-in forwards;
+}
+
+@keyframes leaveOut {
+  0% { opacity: 1; transform: scale(1); filter: brightness(1); }
+  50% { opacity: 0.8; transform: scale(1.02); filter: brightness(1.5); }
+  100% { opacity: 0; transform: scale(1.1); filter: brightness(2); }
+}
+
+/* ===== RESPONSIVE ===== */
+@media (max-width: 768px) {
+  .welcome-title { font-size: 36px; letter-spacing: 8px; }
+  .features-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; max-width: 480px; }
+  .feature-card { padding: 16px 12px; }
+  .book-visual { width: 90px; height: 112px; margin-bottom: 20px; }
+  .cta-btn { padding: 12px 36px; font-size: 14px; letter-spacing: 4px; }
+}
+
+@media (max-width: 480px) {
+  .welcome-title { font-size: 28px; letter-spacing: 6px; }
+  .features-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .feature-title { font-size: 12px; }
+  .feature-desc { font-size: 11px; }
+  .welcome-slogan { font-size: 13px; }
+}
+</style>
+</head>
+<body>
+
+<canvas id="nebulaCanvas"></canvas>
+<canvas id="goldCanvas"></canvas>
+
+<div class="welcome-container" id="welcomeContainer">
+
+  <!-- Book Visual -->
+  <div class="book-visual">
+    <div class="book-glow"></div>
+    <svg class="book-body" viewBox="0 0 120 150" fill="none">
+      <!-- Book cover (closed, slightly angled) -->
+      <defs>
+        <linearGradient id="coverGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#1a1408"/>
+          <stop offset="30%" stop-color="#2a1f14"/>
+          <stop offset="70%" stop-color="#1f1610"/>
+          <stop offset="100%" stop-color="#120c06"/>
+        </linearGradient>
+        <linearGradient id="spineGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#1f1610"/>
+          <stop offset="50%" stop-color="#2a1f14"/>
+          <stop offset="100%" stop-color="#1a1408"/>
+        </linearGradient>
+        <linearGradient id="pageGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#d8ccb4"/>
+          <stop offset="100%" stop-color="#e8dcc8"/>
+        </linearGradient>
+        <linearGradient id="goldLine" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#c89828" stop-opacity="0.3"/>
+          <stop offset="50%" stop-color="#f5d76e" stop-opacity="0.5"/>
+          <stop offset="100%" stop-color="#c89828" stop-opacity="0.3"/>
+        </linearGradient>
+        <filter id="bookGlow">
+          <feGaussianBlur in="SourceGraphic" stdDeviation="2"/>
+        </filter>
+      </defs>
+
+      <!-- Subtle glow from between pages -->
+      <rect x="28" y="20" width="3" height="110" fill="#c9a050" opacity="0.12" filter="url(#bookGlow)"/>
+
+      <!-- Page edges (visible on the right) -->
+      <rect x="30" y="22" width="68" height="106" rx="1" fill="url(#pageGrad)" opacity="0.3"/>
+      <line x1="30" y1="36" x2="98" y2="36" stroke="#c0b090" stroke-width="0.3" opacity="0.15"/>
+      <line x1="30" y1="50" x2="98" y2="50" stroke="#c0b090" stroke-width="0.3" opacity="0.1"/>
+
+      <!-- Front cover -->
+      <rect x="18" y="14" width="84" height="122" rx="2" fill="url(#coverGrad)"
+            stroke="rgba(201,160,80,0.15)" stroke-width="0.8"/>
+
+      <!-- Spine -->
+      <rect x="18" y="14" width="14" height="122" rx="1" fill="url(#spineGrad)"/>
+      <line x1="32" y1="14" x2="32" y2="136" stroke="rgba(0,0,0,0.3)" stroke-width="1"/>
+
+      <!-- Gold border on cover -->
+      <rect x="25" y="20" width="70" height="110" rx="1" fill="none"
+            stroke="url(#goldLine)" stroke-width="0.6"/>
+      <rect x="30" y="25" width="60" height="100" rx="1" fill="none"
+            stroke="rgba(201,160,80,0.1)" stroke-width="0.4"/>
+
+      <!-- Symbol on cover - a stylized eye/star -->
+      <g transform="translate(60,65)">
+        <!-- Outer circle -->
+        <circle r="14" fill="none" stroke="rgba(201,160,80,0.2)" stroke-width="0.6"/>
+        <!-- Inner diamond -->
+        <path d="M0,-8 L6,0 L0,8 L-6,0 Z" fill="none" stroke="rgba(201,160,80,0.3)" stroke-width="0.7"/>
+        <!-- Center dot -->
+        <circle r="2" fill="rgba(201,160,80,0.35)"/>
+        <!-- Radiating lines -->
+        <line x1="0" y1="-14" x2="0" y2="-10" stroke="rgba(201,160,80,0.2)" stroke-width="0.5"/>
+        <line x1="0" y1="10" x2="0" y2="14" stroke="rgba(201,160,80,0.2)" stroke-width="0.5"/>
+        <line x1="-14" y1="0" x2="-10" y2="0" stroke="rgba(201,160,80,0.2)" stroke-width="0.5"/>
+        <line x1="10" y1="0" x2="14" y2="0" stroke="rgba(201,160,80,0.2)" stroke-width="0.5"/>
+      </g>
+
+      <!-- Metal clasp -->
+      <rect x="94" y="62" width="8" height="26" rx="4"
+            fill="linear-gradient(#7a6840, #a08858)" stroke="rgba(0,0,0,0.3)" stroke-width="0.5"/>
+      <circle cx="98" cy="75" r="2" fill="#4a3a20"/>
+
+      <!-- Light escaping from pages -->
+      <path d="M32 40 Q50 35 60 40" stroke="rgba(201,160,80,0.08)" stroke-width="2" fill="none"/>
+      <path d="M32 60 Q45 55 55 60" stroke="rgba(201,160,80,0.06)" stroke-width="1.5" fill="none"/>
+
+      <!-- Fore-edge (pages visible on the right) -->
+      <rect x="102" y="18" width="4" height="114" rx="0.5" fill="#e6dabe" opacity="0.25"/>
+    </svg>
+  </div>
+
+  <!-- Title -->
+  <h1 class="welcome-title">命运之书</h1>
+  <p class="welcome-subtitle">DESTINY BOOK</p>
+
+  <!-- Slogan -->
+  <p class="welcome-slogan">
+    由 <strong>AI</strong> 实时驱动的互动小说<br>
+    你的每一个选择，都在书写独一无二的传奇
+  </p>
+
+  <!-- Divider -->
+  <div class="welcome-divider">
+    <div class="line"></div>
+    <div class="diamond"></div>
+    <div class="line"></div>
+  </div>
+
+  <!-- Feature Cards -->
+  <div class="features-grid">
+    <div class="feature-card">
+      <span class="feature-icon">✦</span>
+      <div class="feature-title">AI 实时创作</div>
+      <div class="feature-desc">每一段剧情都由 AI 根据你的选择即时生成，故事永不重复</div>
+    </div>
+    <div class="feature-card">
+      <span class="feature-icon">⚔</span>
+      <div class="feature-title">选择改变命运</div>
+      <div class="feature-desc">你的每个决定都将影响故事走向，走向截然不同的结局</div>
+    </div>
+    <div class="feature-card">
+      <span class="feature-icon">🌍</span>
+      <div class="feature-title">一键生成世界</div>
+      <div class="feature-desc">输入一句话灵感，AI 自动构建完整世界观与角色设定</div>
+    </div>
+    <div class="feature-card">
+      <span class="feature-icon">🎬</span>
+      <div class="feature-title">经典同人番外</div>
+      <div class="feature-desc">输入影视小说名，立即在熟悉的世界中展开你的冒险</div>
+    </div>
+    <div class="feature-card">
+      <span class="feature-icon">🖋</span>
+      <div class="feature-title">多种文风切换</div>
+      <div class="feature-desc">同一故事从热血爽文到悬疑暗黑，风格随时切换</div>
+    </div>
+    <div class="feature-card">
+      <span class="feature-icon">💾</span>
+      <div class="feature-title">随时存档回溯</div>
+      <div class="feature-desc">任何时刻保存进度，后悔了还能反悔重来</div>
+    </div>
+  </div>
+
+  <!-- CTA Button -->
+  <div class="cta-wrap">
+    <button class="cta-btn" id="ctaBtn">开启你的故事</button>
+  </div>
+
+</div>
+
+<!-- Bottom Hint -->
+<p class="bottom-hint">点击任意处 或 按任意键继续</p>
+
+<script>
+/* ======================================================
+   NEBULA BACKGROUND - Simplified from poster.html
+   ====================================================== */
+const nebulaCanvas = document.getElementById('nebulaCanvas');
+const nCtx = nebulaCanvas.getContext('2d');
+
+let W, H, CX, CY;
+let nebulaParticles = [];
+let stars = [];
+let time = 0;
+
+function resizeNebula() {
+  W = nebulaCanvas.width = window.innerWidth;
+  H = nebulaCanvas.height = window.innerHeight;
+  CX = W / 2;
+  CY = H / 2;
+  initNebula();
+  initStars();
+}
+
+function nebulaColor(t, arm) {
+  let r, g, b;
+  if (t < 0.15) {
+    r = 255; g = 240; b = 220;
+  } else if (t < 0.3) {
+    const p = (t - 0.15) / 0.15;
+    r = 255; g = 180 - p * 60; b = 200 - p * 40;
+  } else if (t < 0.5) {
+    const p = (t - 0.3) / 0.2;
+    r = 255 - p * 80; g = 120 - p * 80; b = 160 - p * 60;
+  } else if (t < 0.7) {
+    const p = (t - 0.5) / 0.2;
+    r = 175 - p * 120; g = 40 + p * 20; b = 100 + p * 80;
+  } else {
+    const p = (t - 0.7) / 0.3;
+    r = 55 - p * 35; g = 60 + p * 60; b = 180 + p * 40;
+  }
+  if (arm === 0) { r = Math.min(255, r + 30); g = Math.min(255, g + 10); }
+  else if (arm === 1) { r = Math.min(255, r + 20); b = Math.min(255, b + 30); }
+  else { g = Math.min(255, g + 20); b = Math.min(255, b + 20); }
+  return { r: Math.floor(r), g: Math.floor(g), b: Math.floor(b) };
+}
+
+function initNebula() {
+  nebulaParticles = [];
+  const arms = 4;
+  const ppa = 500; // Reduced from 900 for lighter feel
+  const maxR = Math.max(W, H) * 0.75;
+
+  for (let arm = 0; arm < arms; arm++) {
+    for (let i = 0; i < ppa; i++) {
+      const t = i / ppa;
+      const armAngle = (arm / arms) * Math.PI * 2;
+      const spiralAngle = armAngle + t * 2.5 * Math.PI * 2;
+      const radius = t * maxR + (Math.random() - 0.5) * maxR * 0.15;
+      const color = nebulaColor(t, arm);
+      const size = (1 - t * 0.7) * (6 + Math.random() * 14);
+      const opacity = (0.4 - t * 0.2) * (0.3 + Math.random() * 0.5);
+
+      nebulaParticles.push({
+        radius, angle: spiralAngle, arm, t, x: 0, y: 0,
+        tiltX: Math.cos(spiralAngle * 0.3) * radius * 0.04,
+        tiltY: Math.sin(spiralAngle * 0.5) * radius * 0.06,
+        size, color, opacity,
+        phase: Math.random() * Math.PI * 2,
+        driftSpeed: 0.0002 + Math.random() * 0.0004,
+      });
+    }
+  }
+}
+
+function initStars() {
+  stars = [];
+  for (let i = 0; i < 250; i++) {
+    stars.push({
+      angle: Math.random() * Math.PI * 2,
+      dist: Math.random() * Math.max(W, H) * 0.7,
+      size: 0.3 + Math.random() * 1.5,
+      brightness: 0.2 + Math.random() * 0.6,
+      twinkleSpeed: 0.5 + Math.random() * 3,
+      twinklePhase: Math.random() * Math.PI * 2,
+    });
+  }
+}
+
+function drawNebula(rot) {
+  for (const p of nebulaParticles) {
+    const a = p.angle + rot * (0.15 + p.t * 0.1);
+    const x = CX + Math.cos(a) * p.radius + p.tiltX;
+    const y = CY + Math.sin(a) * p.radius * 0.65 + p.tiltY;
+    const breathe = Math.sin(time * p.driftSpeed * 60 + p.phase) * 0.12;
+    const alpha = Math.max(0, p.opacity + breathe);
+    const g = nCtx.createRadialGradient(x, y, 0, x, y, p.size);
+    const c = p.color;
+    g.addColorStop(0, `rgba(${c.r},${c.g},${c.b},${alpha})`);
+    g.addColorStop(0.4, `rgba(${c.r},${c.g},${c.b},${alpha * 0.35})`);
+    g.addColorStop(1, `rgba(${c.r},${c.g},${c.b},0)`);
+    nCtx.fillStyle = g;
+    nCtx.beginPath();
+    nCtx.arc(x, y, p.size, 0, Math.PI * 2);
+    nCtx.fill();
+  }
+}
+
+function drawStars(rot) {
+  for (const s of stars) {
+    const a = s.angle + rot * 0.05;
+    const x = CX + Math.cos(a) * s.dist;
+    const y = CY + Math.sin(a) * s.dist * 0.7;
+    const tw = Math.sin(time * s.twinkleSpeed + s.twinklePhase) * 0.5 + 0.5;
+    const alpha = s.brightness * (0.3 + tw * 0.7);
+    nCtx.fillStyle = `rgba(255,255,255,${alpha})`;
+    nCtx.beginPath();
+    nCtx.arc(x, y, s.size, 0, Math.PI * 2);
+    nCtx.fill();
+  }
+}
+
+function drawCore() {
+  const pulse = 1 + Math.sin(time * 0.8) * 0.06;
+  const layers = [
+    { r: 100, color: '255,240,220', a: 0.06 },
+    { r: 60, color: '255,220,200', a: 0.08 },
+    { r: 30, color: '255,250,240', a: 0.12 },
+  ];
+  for (const l of layers) {
+    const g = nCtx.createRadialGradient(CX, CY, 0, CX, CY, l.r * pulse);
+    g.addColorStop(0, `rgba(${l.color},${l.a})`);
+    g.addColorStop(0.5, `rgba(${l.color},${l.a * 0.3})`);
+    g.addColorStop(1, `rgba(${l.color},0)`);
+    nCtx.fillStyle = g;
+    nCtx.beginPath();
+    nCtx.arc(CX, CY, l.r * pulse, 0, Math.PI * 2);
+    nCtx.fill();
+  }
+}
+
+function animateNebula() {
+  time += 0.016;
+  nCtx.clearRect(0, 0, W, H);
+  const rot = time * 0.06; // Slower rotation
+  nCtx.globalCompositeOperation = 'screen';
+  drawNebula(rot);
+  drawCore();
+  nCtx.globalCompositeOperation = 'source-over';
+  drawStars(rot);
+  requestAnimationFrame(animateNebula);
+}
+
+resizeNebula();
+window.addEventListener('resize', resizeNebula);
+animateNebula();
+
+/* ======================================================
+   FLOATING GOLD PARTICLES
+   ====================================================== */
+const goldCanvas = document.getElementById('goldCanvas');
+const gCtx = goldCanvas.getContext('2d');
+let goldParticles = [];
+
+function resizeGold() {
+  goldCanvas.width = window.innerWidth;
+  goldCanvas.height = window.innerHeight;
+  initGoldParticles();
+}
+
+function initGoldParticles() {
+  goldParticles = [];
+  const count = 15;
+  for (let i = 0; i < count; i++) {
+    goldParticles.push({
+      x: Math.random() * goldCanvas.width,
+      y: Math.random() * goldCanvas.height,
+      size: 1.5 + Math.random() * 3,
+      speedX: (Math.random() - 0.5) * 0.3,
+      speedY: -0.2 - Math.random() * 0.4,
+      opacity: 0.15 + Math.random() * 0.35,
+      phase: Math.random() * Math.PI * 2,
+      driftSpeed: 0.3 + Math.random() * 0.8,
+    });
+  }
+}
+
+function animateGold() {
+  gCtx.clearRect(0, 0, goldCanvas.width, goldCanvas.height);
+  for (const p of goldParticles) {
+    p.x += p.speedX + Math.sin(time * p.driftSpeed + p.phase) * 0.2;
+    p.y += p.speedY;
+
+    // Wrap around
+    if (p.y < -10) { p.y = goldCanvas.height + 10; p.x = Math.random() * goldCanvas.width; }
+    if (p.x < -10) p.x = goldCanvas.width + 10;
+    if (p.x > goldCanvas.width + 10) p.x = -10;
+
+    const twinkle = 0.6 + Math.sin(time * 2 + p.phase) * 0.4;
+    const alpha = p.opacity * twinkle;
+    const g = gCtx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size * 3);
+    g.addColorStop(0, `rgba(201,160,80,${alpha})`);
+    g.addColorStop(0.3, `rgba(232,201,122,${alpha * 0.5})`);
+    g.addColorStop(1, `rgba(201,160,80,0)`);
+    gCtx.fillStyle = g;
+    gCtx.beginPath();
+    gCtx.arc(p.x, p.y, p.size * 3, 0, Math.PI * 2);
+    gCtx.fill();
+  }
+  requestAnimationFrame(animateGold);
+}
+
+resizeGold();
+window.addEventListener('resize', resizeGold);
+animateGold();
+
+/* ======================================================
+   INTERACTION - Enter / Click to proceed
+   ====================================================== */
+let leaving = false;
+
+function proceed() {
+  if (leaving) return;
+  leaving = true;
+  const container = document.getElementById('welcomeContainer');
+  container.classList.add('leaving');
+  // In standalone mode, just show a message after animation
+  setTimeout(() => {
+    container.style.display = 'none';
+    // Show a simple message for standalone preview
+    const msg = document.createElement('div');
+    msg.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#8888a0;font-size:14px;letter-spacing:2px;font-family:inherit;z-index:10;';
+    msg.textContent = '（欢迎页结束，将进入主程序）';
+    document.body.appendChild(msg);
+    // Auto-dismiss after 2s
+    setTimeout(() => {
+      msg.style.transition = 'opacity 0.5s';
+      msg.style.opacity = '0';
+      setTimeout(() => {
+        // Reset for re-preview
+        container.style.display = '';
+        container.classList.remove('leaving');
+        container.style.opacity = '1';
+        leaving = false;
+        msg.remove();
+      }, 500);
+    }, 2000);
+  }, 800);
+}
+
+// CTA button click
+document.getElementById('ctaBtn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  // Create ripple at click position
+  const ripple = document.createElement('div');
+  ripple.className = 'ripple';
+  ripple.style.left = (e.clientX - 150) + 'px';
+  ripple.style.top = (e.clientY - 150) + 'px';
+  document.body.appendChild(ripple);
+  setTimeout(() => ripple.remove(), 800);
+  proceed();
+});
+
+// Any key
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') return; // Don't trigger on Escape in dev
+  proceed();
+});
+</script>
+
+</body>
+</html>
