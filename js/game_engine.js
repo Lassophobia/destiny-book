@@ -9,6 +9,9 @@ import { SaveManager } from './save_manager.js';
 import { ContentGenerator } from './content_generator.js';
 import { stateEvents } from './state.js';
 import { saoExplosion } from './sao_explosion.js';
+import { StateManager } from './state_manager_sm.js';
+
+window.StateManager = StateManager;
 
 export const GameEngine = {
   state: {
@@ -36,7 +39,11 @@ export const GameEngine = {
   _relAdd(name, delta) {
     // Deduplicate: if a similar name exists, merge into it
     name = this._dedupeName(name);
-    const val = Math.max(-100, Math.min(100, this._relVal(name) + delta));
+    // CRITICAL: delta from AI may be a string like "2（初步信任）" — extract numeric part only
+    const numDelta = typeof delta === 'string'
+      ? (parseFloat(delta) || 0)
+      : (typeof delta === 'number' ? delta : 0);
+    const val = Math.max(-100, Math.min(100, Math.round(this._relVal(name) + numDelta)));
     this.state.player.relations[name] = val;
     const meta = this.state.player.relationsMeta[name] || {};
     meta.lastSeen = this.state.chapter;
@@ -48,6 +55,56 @@ export const GameEngine = {
     Object.assign(meta, data);
     meta.lastSeen = this.state.chapter;
     this.state.player.relationsMeta[name] = meta;
+  },
+
+  // 根据亲密度值推断关系类型
+  _inferRelationType(value) {
+    if (value > 80) return '挚友';
+    else if (value > 50) return '朋友';
+    else if (value > 20) return '认识';
+    else if (value > -20) return '路人';
+    else if (value > -50) return '疏远';
+    else if (value > -80) return '敌对';
+    else return '死敌';
+  },
+
+  // Clean up AI-generated status/mood strings: "困惑+3" → "困惑", "-3级信任" → "不信任"
+  _cleanStatusText(raw) {
+    if (!raw || typeof raw !== 'string') return raw || '';
+    return raw.trim().replace(/[+-]?\d+(\.\d+)?[%级层阶]?[\)）]?\s*$/, '').replace(/^\s*[+-]\d+\s*/, '').trim() || raw;
+  },
+
+  // Validate and clean AI-generated item names (filter garbage)
+  // Returns cleaned name or null if the item should be discarded entirely
+  _validateItemName(name, desc) {
+    if (!name || typeof name !== 'string') return null;
+    const trimmed = name.trim();
+    if (trimmed.length < 2) return null;
+    if (trimmed.length > 14) {
+      // Name too long — likely a description used as name
+      // If we have a shorter desc that looks like a real name, swap them
+      if (desc && typeof desc === 'string' && desc.trim().length >= 2 && desc.trim().length <= 12) {
+        return desc.trim();
+      }
+      return null;  // discard overlong "names"
+    }
+    // Patterns that indicate garbage/non-item text
+    const junkPatterns = [
+      /^(还在|的是|有了|而已|的话|那个|这个|没有|就是|还是|或者|虽然|但是|什么|怎么|不是|可以|应该|可能|一下|多了|少了|过了|已经|后来|然后|之后|以后|之前|之后|下次|上次|这次|每次)$/,  // common short phrases used as garbage
+      /^[还在的是有了]$/,            // single nonsense chars — kept as broader catch
+      /^(回复|确认|获得|领取|使用|装备|丢弃|已|未|去|在|把|被|让|给|跟|和|与|对|从|向|到|像|比|使)/,  // verb/preposition-starting action texts
+      /(邮件|短信|通知).{0,4}(回复|确认|阅读|查看)/,  // action instructions
+      /^.{0,3}(后|内|前|中|时)(日|天|小时|分钟|秒)(内|后|前)/,  // time-based actions
+      /，.{10,}/,                   // contains comma + long continuation (description)
+      /^《.+》$/,                    // book/document titles in 《》(keep these actually)
+    ];
+    for (const pat of junkPatterns) {
+      if (pat.test(trimmed)) return null;
+    }
+    // Hard-coded junk set
+    const junkSet = new Set(['无','没有','暂无','无新','未获得','初始装备','初始物品','未知','东西','物品']);
+    if (junkSet.has(trimmed)) return null;
+    return trimmed;
   },
 
   // Deduplicate names: if new name contains existing name or vice versa, use the longer one
@@ -100,6 +157,9 @@ export const GameEngine = {
     p.history = [];
     gs.chapter = 1; gs.scene = 1; gs.storyLog = []; gs.choiceCount = 0;
     gs.gameStarted = true; gs.waitingForChoice = false;
+
+    // ── Initialize StateManager for memory + item tracking (Phase 4: async IndexedDB) ──
+    StateManager.init(gs).catch(err => console.warn('[GameEngine] StateManager async init error:', err));
 
     // ── SAO meteor animation for game entry ──
     const setupOverlay = document.getElementById('setup-overlay');
@@ -296,12 +356,61 @@ export const GameEngine = {
     const choice = this.state.currentChoices[index];
     const p = this.state.player;
     p.history.push({ chapter:this.state.chapter, scene:this.state.scene, choice:choice.text, timestamp:new Date().toISOString() });
+
+    // ── Pre-check contradictions before applying effects ──
+    if (choice.effects && StateManager.consistencyChecker) {
+      const preCheck = StateManager.detectContradiction({
+        type: 'apply_effects',
+        effects: choice.effects,
+      });
+      if (preCheck.length > 0) {
+        const errors = preCheck.filter(c => c.severity === 'error' || c.severity === 'critical');
+        if (errors.length > 0) {
+          console.warn('[ConsistencyCheck] 发现矛盾:', errors);
+          // Still apply but log warnings - don't block gameplay
+          const storyDiv = document.getElementById('story-content');
+          const warnDiv = document.createElement('div');
+          warnDiv.innerHTML = `<p class="system" style="color:#ffa502;">⚠️ 状态检测: ${errors.map(e=>e.message).join('; ')}</p>`;
+          warnDiv.className = 'fade-in';
+          storyDiv.appendChild(warnDiv);
+        }
+      }
+    }
+
     this._applyEffects(choice.effects);
     const storyDiv = document.getElementById('story-content');
     const resultDiv = document.createElement('div');
     resultDiv.innerHTML = `<p class="action fade-in">▸ ${choice.text}</p>`;
     storyDiv.appendChild(resultDiv);
-    this._fetchStory(choice.text);
+
+    // ── Phase 5: Record turn to StateManager (STM + LTM + CausalChain + Search) ──
+    // Fire-and-forget: must NEVER block _fetchStory even if StateManager internals fail
+    const lastStoryContent = this.state.storyLog.length > 0
+      ? (this.state.storyLog[this.state.storyLog.length - 1].content || '').slice(0, 500)
+      : '';
+    Promise.resolve().then(() => {
+      return StateManager.recordTurn({
+        turn: this.state.choiceCount,
+        choiceText: choice.text,
+        effects: choice.effects || null,
+        storyFragment: lastStoryContent,
+      });
+    }).catch(err => {
+      console.warn('[GameEngine] recordTurn error (non-blocking):', err);
+    });
+    // NOTE: recordTurn runs asynchronously above. We intentionally do NOT await it.
+    // The state:recorded event it emits is handled by DestinyPanel with rAF+try-catch protection.
+
+    // _fetchStory is async — must use .catch(), not try/catch without await
+    this._fetchStory(choice.text).catch(e => {
+      console.error('[GameEngine] _fetchStory threw:', e);
+      const loadEl = document.getElementById('story-loading');
+      if (loadEl) loadEl.remove();
+      this.state.waitingForChoice = true;
+      document.getElementById('choice-bar').style.display = '';
+      this._showAPIError('故事生成异常：' + (e.message || '').substring(0, 80),
+        () => { this._fetchStory(choice.text); });
+    });
   },
 
   handleCustomChoice() {
@@ -377,7 +486,25 @@ export const GameEngine = {
     const div = document.createElement('div');
     div.innerHTML = `<p class="action fade-in">▸ [自定义] ${input}</p>`;
     storyDiv.appendChild(div);
-    this._fetchStory(input);
+
+    // ── Phase 5: Record turn to StateManager ──
+    Promise.resolve().then(() => {
+      return StateManager.recordTurn({
+        turn: this.state.choiceCount,
+        choiceText: '[自定义] ' + input,
+        storyFragment: '',
+      });
+    }).catch(err => console.warn('[GameEngine] recordTurn (custom) error:', err));
+
+    this._fetchStory(input).catch(e => {
+      console.error('[GameEngine] _fetchStory (custom) threw:', e);
+      const loadEl = document.getElementById('story-loading');
+      if (loadEl) loadEl.remove();
+      this.state.waitingForChoice = true;
+      document.getElementById('choice-bar').style.display = '';
+      this._showAPIError('故事生成异常：' + (e.message || '').substring(0, 80),
+        () => { this._fetchStory(input); });
+    });
   },
 
   async _fetchStory(choiceText, isOpening = false) {
@@ -417,7 +544,36 @@ export const GameEngine = {
     storyDiv.appendChild(loadDiv);
     storyDiv.scrollTop = storyDiv.scrollHeight;
 
+    // Global safety net: force-remove loading after 45s
+    const safetyTimeout = setTimeout(() => {
+      const el = document.getElementById('story-loading');
+      if (el) {
+        console.warn('[GameEngine] Loading stuck for 45s, auto-cleaning up');
+        el.remove();
+        if (this.state && !this.state.waitingForChoice) {
+          this.state.waitingForChoice = true;
+          document.getElementById('choice-bar').style.display = '';
+        }
+      }
+    }, 45000);
+
     const sceneText = isOpening ? '' : (gs.storyLog.map(l => l.content || '').join('\n').slice(-1500));
+
+    // ── Phase 5: Gather memory context for AI prompt enrichment ──
+    const memoryContext = StateManager.getMemoryContextForPrompt(800);
+
+    // SAFETY NET: sanitize p.relations — AI may have set string values like "2（初步信任）"
+    // Backend ai_server.py does int(v) on these, which crashes on non-numeric strings
+    Object.keys(p.relations).forEach(k => {
+      const v = p.relations[k];
+      if (typeof v === 'string') {
+        const n = parseFloat(v) || 0;
+        p.relations[k] = Math.round(n);
+      } else if (typeof v !== 'number' || isNaN(v)) {
+        p.relations[k] = 0;
+      }
+    });
+
     const payload = {
       genre: gs.genre, world_name: gs.worldName, world_desc: gs.world,
       era: gs.era, locations: gs.locations, factions: gs.factions, power_system: gs.powerSystem,
@@ -441,6 +597,7 @@ export const GameEngine = {
       scene_snapshot: gs.sceneSnapshot || '',
       history: p.history,
       story_log: sceneText,
+      memory_context: memoryContext,   // Phase 5: 状态记忆上下文
     };
 
     try {
@@ -461,25 +618,35 @@ export const GameEngine = {
             let buffer = '';
             const loadEl = document.getElementById('story-loading');
             if (loadEl) loadEl.querySelector('p').textContent = '正在接收实时故事流...';
-            
-            while (true) {
-              const {done, value} = await reader.read();
-              if (done) break;
-              buffer += decoder.decode(value, {stream: true});
-              const lines = buffer.split('\n');
-              buffer = lines.pop();
-              for (const line of lines) {
-                if (line.startsWith('data: ')) {
-                  try {
-                    const chunk = JSON.parse(line.slice(6));
-                    if (chunk.text) {
-                      streamText += chunk.text;
-                      if (loadEl) loadEl.querySelector('p').textContent = streamText.slice(-200);
-                    }
-                    if (chunk.done) break;
-                  } catch {}
+
+            // Safety timeout: don't hang on SSE read forever
+            const streamTimeout = setTimeout(() => {
+              console.warn('[GameEngine] SSE stream read timeout (60s), cancelling');
+              reader.cancel();
+            }, 60000);
+
+            try {
+              while (true) {
+                const {done, value} = await reader.read();
+                if (done) break;
+                buffer += decoder.decode(value, {stream: true});
+                const lines = buffer.split('\n');
+                buffer = lines.pop();
+                for (const line of lines) {
+                  if (line.startsWith('data: ')) {
+                    try {
+                      const chunk = JSON.parse(line.slice(6));
+                      if (chunk.text) {
+                        streamText += chunk.text;
+                        if (loadEl) loadEl.querySelector('p').textContent = streamText.slice(-200);
+                      }
+                      if (chunk.done) break;
+                    } catch {}
+                  }
                 }
               }
+            } finally {
+              clearTimeout(streamTimeout);
             }
             if (streamText.length > 50) {
               // Streaming worked — now get structural data
@@ -497,7 +664,7 @@ export const GameEngine = {
       });
       const data = await resp.json();
       const loadEl = document.getElementById('story-loading');
-      if (loadEl) loadEl.remove();
+      if (loadEl) { loadEl.remove(); clearTimeout(safetyTimeout); }
 
       if (data.ok && data.story) {
         const cType = data.choice_type || 'normal';
@@ -565,7 +732,7 @@ export const GameEngine = {
             });
             const data2 = await resp2.json();
             const loadEl2 = document.getElementById('story-loading');
-            if (loadEl2) loadEl2.remove();
+            if (loadEl2) { loadEl2.remove(); clearTimeout(safetyTimeout); }
             if (data2.ok && data2.story) {
               // Retry succeeded — inline the result (simplified dup of success path)
               if (!isOpening) gs.scene++;
@@ -595,7 +762,7 @@ export const GameEngine = {
       }
     } catch(e) {
       const loadEl = document.getElementById('story-loading');
-      if (loadEl) loadEl.remove();
+      if (loadEl) { loadEl.remove(); clearTimeout(safetyTimeout); }
       this._showAPIError(`AI生成失败：${e.message.substring(0,100)}`,
         () => { this._fetchStory(choiceText, isOpening); });
     }
@@ -772,30 +939,84 @@ export const GameEngine = {
     const p = this.state.player; const msg = [];
     const add = (txt) => msg.push(txt);
     // Health & mood changes
-    if (effects.health) { p.health = effects.health; add(`健康: ${effects.health}`); }
-    if (effects.mood) { p.mood = effects.mood; add(`心情: ${effects.mood}`); }
-    // Dynamic stats from AI-generated layout
+    if (effects.health) { p.health = this._cleanStatusText(effects.health); add(`健康: ${p.health}`); }
+    if (effects.mood) { p.mood = this._cleanStatusText(effects.mood); add(`心情: ${p.mood}`); }
+    // Dynamic stats from AI-generated layout (show name only, no numeric delta)
     if (p.statsLayout && p.statsLayout.stats) {
       p.statsLayout.stats.forEach(s => {
         if (effects[s.id]) {
           p.stats[s.id] = (p.stats[s.id] || s.value) + effects[s.id];
-          add(`${s.name} ${effects[s.id]>0?'+'+effects[s.id]:effects[s.id]}`);
+          add(`${this._cleanStatusText(s.name)}`);
         }
       });
     }
     // Legacy stat names still supported
     const legacyMap = {'strength':'力量','agility':'敏捷','constitution':'体质','intelligence':'智力','spirit':'精神','perception':'感知'};
     Object.entries(legacyMap).forEach(([k,v]) => {
-      if (effects[k]) { p.stats[k] = (p.stats[k]||15) + effects[k]; add(`${v} ${effects[k]>0?'+'+effects[k]:effects[k]}`); }
+      if (effects[k]) { p.stats[k] = (p.stats[k]||15) + effects[k]; }
     });
     if (effects.skills) { effects.skills.forEach(s => { if (!p.skills.find(x=>x.name===s.name)) p.skills.push(s); }); add(`习得: ${effects.skills.map(s=>s.name).join(', ')}`); }
-    if (effects.items) { effects.items.forEach(it => { const e = p.items.find(x=>x.name===it.name); if(e) e.qty+=it.qty; else p.items.push({...it}); }); add(`获得: ${effects.items.map(i=>`${i.name} x${i.qty}`).join(', ')}`); }
-    if (effects.relations) { Object.entries(effects.relations).forEach(([k,v]) => { this._relAdd(k, v); }); }
+
+    // ── Item tracking via StateManager (with AI-garbage-name filtering) ──
+    if (effects.items) {
+      effects.items.forEach(it => {
+        const cleanName = this._validateItemName(it.name, it.desc);
+        if (!cleanName) return;  // skip garbage items
+        it.name = cleanName;
+        // Add to StateManager item tracker
+        StateManager.itemTracker.addItem({
+          id: it.id || `item_${it.name}_${Date.now()}`,
+          name: it.name,
+          type: it.type || 'misc',
+          quantity: it.qty || 1,
+          description: it.desc || '',
+        });
+
+        // Also update legacy p.items array for backward compatibility
+        const e = p.items.find(x=>x.name===it.name);
+        if(e) e.qty+=it.qty;
+        else p.items.push({...it});
+      });
+      add(`获得: ${effects.items.filter(i=>this._validateItemName(i.name,i.desc)).map(i=>`${i.name} x${i.qty}`).join(', ')}`);
+    }
+
+    if (effects.relations) {
+      Object.entries(effects.relations).forEach(([k,v]) => {
+        this._relAdd(k, v);
+
+        // Sync to StateManager character graph with impact analysis
+        const impact = StateManager.characterGraph.calculateImpact({
+          from: 'player',
+          to: k,
+          relationType: this._inferRelationType(v),
+          value: v,
+          reason: '关系变化效果',
+          source: 'effect',
+        });
+      });
+    }
     // New character introductions from story
     if (effects.new_characters) {
       effects.new_characters.forEach(c => {
         if (!p.relations[c.name]) { this._relAdd(c.name, c.intimacy || 0); }
         this._relSetMeta(c.name, { relation: c.relation||'路人', background: c.background||'' });
+
+        // Add to StateManager character graph
+        StateManager.characterGraph.addCharacter(c.name, {
+          name: c.name,
+          type: 'npc',
+          metadata: { relation: c.relation || '路人', background: c.background || '' }
+        });
+
+        // Update relationship in graph
+        StateManager.characterGraph.updateRelationship(
+          'player',
+          c.name,
+          '认识',
+          c.intimacy || 0,
+          { reason: '初次结识' }
+        );
+
         add(`结识: ${c.name}`);
       });
     }
@@ -811,19 +1032,40 @@ export const GameEngine = {
   _applyStatusUpdates(updates) {
     // Apply narrative-driven status changes from server
     const p = this.state.player;
-    if (updates.health) p.health = updates.health;
-    if (updates.mood) p.mood = updates.mood;
+    if (updates.health) p.health = this._cleanStatusText(updates.health);
+    if (updates.mood) p.mood = this._cleanStatusText(updates.mood);
     // New characters found in story
     if (updates.new_characters) {
       updates.new_characters.forEach(c => {
         this._relAdd(c.name, c.intimacy || 0);
         this._relSetMeta(c.name, { relation: c.relation || '路人', background: c.background || '' });
+
+        // Sync to StateManager character graph
+        StateManager.characterGraph.addCharacter(c.name, {
+          name: c.name,
+          type: 'npc',
+          metadata: { relation: c.relation || '路人', background: c.background || '' }
+        });
+        StateManager.characterGraph.updateRelationship('player', c.name, '认识', c.intimacy || 0, {
+          reason: '剧情中结识',
+          source: 'story',
+        });
       });
     }
     // Relationship changes from story
     if (updates.relation_changes) {
       Object.entries(updates.relation_changes).forEach(([name, val]) => {
         this._relAdd(name, val);
+
+        // Sync to StateManager character graph with impact analysis
+        StateManager.characterGraph.calculateImpact({
+          from: 'player',
+          to: name,
+          relationType: this._inferRelationType(val),
+          value: val,
+          reason: '剧情导致关系变化',
+          source: 'story_update',
+        });
       });
     }
     // New skills/abilities discovered in story
@@ -851,9 +1093,12 @@ export const GameEngine = {
         }
       });
     }
-    // New items found
+    // New items found (with AI-garbage-name filtering)
     if (updates.new_items) {
       updates.new_items.forEach(it => {
+        const cleanName = this._validateItemName(it.name, it.desc);
+        if (!cleanName) return;  // skip garbage items
+        it.name = cleanName;
         const existing = p.items.find(x => x.name === it.name);
         if (existing) { existing.qty += (it.qty || 1); }
         else { p.items.push({ name: it.name, qty: it.qty || 1, desc: it.desc || '' }); }
@@ -908,9 +1153,8 @@ export const GameEngine = {
     // Cap at 5 to avoid prompt bloat
     if (p.foreshadows.length > 5) p.foreshadows = p.foreshadows.slice(-5);
 
-    // Strip junk items from state (safety net)
-    const junkNames = new Set(['无','没有','暂无','无新','未获得','初始装备','初始物品']);
-    p.items = p.items.filter(it => it.name && it.name.trim().length >= 2 && !junkNames.has(it.name.trim()));
+    // Strip junk items from state (safety net — uses same validation as _validateItemName)
+    p.items = p.items.filter(it => this._validateItemName(it.name, it.desc) !== null);
     UIManager.updateAllStatus();
   },
 

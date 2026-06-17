@@ -75,8 +75,19 @@ export const WelcomePage = {
     const canvases = overlay ? overlay.querySelectorAll('canvas') : [];
     canvases.forEach(c => { c.style.transition = 'opacity 0.3s'; c.style.opacity = '0.1'; });
 
+    // Safety: force-reset _leaving after 8s even if animation never calls onComplete
+    const safetyReset = setTimeout(() => {
+      if (this._leaving) {
+        console.warn('[Welcome] Animation safety reset triggered — _leaving forced to false');
+        this._leaving = false;
+        const apiOverlay = document.getElementById('api-config-overlay');
+        if (apiOverlay) apiOverlay.classList.remove('hidden');
+      }
+    }, 8000);
+
     // Launch SAO explosion canvas animation
     setTimeout(() => {
+      try {
       // Hide welcome overlay before SAO animation so API interface is visible behind transparent canvas
       if (this._nebulaRAF) cancelAnimationFrame(this._nebulaRAF);
       if (this._goldRAF) cancelAnimationFrame(this._goldRAF);
@@ -92,9 +103,18 @@ export const WelcomePage = {
       saoExplosion({
         scaleTarget: apiOverlay,
         onComplete: () => {
+          clearTimeout(safetyReset);
           this._leaving = false;
         },
       });
+      } catch(e) {
+        console.error('[Welcome.proceed] ERROR:', e);
+        clearTimeout(safetyReset);
+        // Fallback: ensure API config shows even if animation fails
+        const apiOverlay = document.getElementById('api-config-overlay');
+        if (apiOverlay) apiOverlay.classList.remove('hidden');
+        this._leaving = false;
+      }
     }, 180);
   },
 

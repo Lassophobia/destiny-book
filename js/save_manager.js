@@ -8,6 +8,7 @@ import { SettingsPanel } from './settings_panel.js';
 import { APIConfig } from './api_config.js';
 import { ContentGenerator } from './content_generator.js';
 import { StoryMode } from './story_mode.js';
+import { StateManager } from './state_manager_sm.js';
 
 export const SaveManager = {
   showSave() {
@@ -28,18 +29,61 @@ export const SaveManager = {
     } document.getElementById('load-modal').classList.remove('hidden');
   },
   save(slot) {
-    const gs=GameEngine.state; const data={ state:JSON.parse(JSON.stringify(gs)), playerName:gs.player.name, chapter:gs.chapter, scene:gs.scene, time:new Date().toLocaleString('zh-CN') };
-    localStorage.setItem(`if-save-${slot}`,JSON.stringify(data)); UIManager.hideModal('save-modal'); UIManager.toast(`已保存到存档槽 ${slot+1}`,'success');
+    const gs=GameEngine.state;
+
+    // Serialize StateManager memory/items/relations
+    const stateManagerData = StateManager.serialize();
+
+    const data={
+      state:JSON.parse(JSON.stringify(gs)),
+      stateManager: stateManagerData,  // Add StateManager data
+      playerName:gs.player.name,
+      chapter:gs.chapter,
+      scene:gs.scene,
+      time:new Date().toLocaleString('zh-CN')
+    };
+    localStorage.setItem(`if-save-${slot}`,JSON.stringify(data));
+    UIManager.hideModal('save-modal');
+    UIManager.toast(`已保存到存档槽 ${slot+1}`,'success');
   },
   quickSave() {
     // Auto-save to slot 0 silently (used before critical choices)
     const gs=GameEngine.state;
-    const data={ state:JSON.parse(JSON.stringify(gs)), playerName:gs.player.name, chapter:gs.chapter, scene:gs.scene, time:new Date().toLocaleString('zh-CN') };
+
+    // Serialize StateManager memory/items/relations
+    const stateManagerData = StateManager.serialize();
+
+    const data={
+      state:JSON.parse(JSON.stringify(gs)),
+      stateManager: stateManagerData,  // Add StateManager data
+      playerName:gs.player.name,
+      chapter:gs.chapter,
+      scene:gs.scene,
+      time:new Date().toLocaleString('zh-CN')
+    };
     localStorage.setItem('if-save-0',JSON.stringify(data));
   },
   load(slot) {
     const raw=localStorage.getItem(`if-save-${slot}`); if(!raw){ UIManager.toast('存档为空','error'); return; }
     const data=JSON.parse(raw); GameEngine.state=data.state; GameEngine.state.gameStarted=true;
+
+    // Restore StateManager memory/items/relations
+    if (data.stateManager) {
+      StateManager.deserialize(data.stateManager);
+    } else {
+      // Legacy save without StateManager - re-initialize
+      StateManager.init(GameEngine.state);
+
+      // Sync existing player relations to character graph
+      const gs = GameEngine.state;
+      if (gs.player && gs.player.relations) {
+        StateManager.characterGraph.syncFromPlayerRelations(
+          gs.player.relations,
+          gs.player.relationsMeta
+        );
+      }
+    }
+
     document.getElementById('setup-overlay').classList.add('hidden');
     // Reveal main game UI (hidden during welcome + API config + setup)
     document.querySelectorAll('.app-hidden').forEach(el => el.classList.remove('app-hidden'));

@@ -12,6 +12,7 @@ import { FilmImport } from './film_import.js';
 import { SaveManager } from './save_manager.js';
 import { WelcomePage } from './welcome.js';
 import { BackgroundParticles } from './particles.js';
+import DestinyPanel from './destiny_panel.js';
 
 // ── Backward compat: expose all modules to window for HTML onclick handlers ──
 window.API = API;
@@ -27,9 +28,13 @@ window.SaveManager = SaveManager;
 window.stateEvents = stateEvents;
 window.WelcomePage = WelcomePage;
 window.BackgroundParticles = BackgroundParticles;
+window.DestinyPanel = DestinyPanel;
 
 // ── Initialize welcome page (must be first) ──
-WelcomePage.init();
+try { WelcomePage.init(); } catch(e) { console.error('[init] WelcomePage.init error:', e); }
+
+// ── Initialize Destiny Panel ──
+try { DestinyPanel.init(); } catch(e) { console.error('[init] DestinyPanel.init error:', e); }
 
 // ── Auto-refresh UI when game state changes ──
 stateEvents.on('changed', () => {

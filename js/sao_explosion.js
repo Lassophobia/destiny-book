@@ -94,6 +94,7 @@ export function saoExplosion({ scaleTarget, onComplete } = {}) {
   }
 
   function animate(now) {
+    try {
     const elapsed = (now - startTime) / 1000;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
@@ -229,7 +230,15 @@ export function saoExplosion({ scaleTarget, onComplete } = {}) {
     const bornMeteors = meteors.filter(m => m.born);
     const allDone = bornMeteors.length > 0 && bornMeteors.every(m => m.offscreen);
     if (elapsed < totalDuration && !allDone) {
+      try {
       requestAnimationFrame(animate);
+      } catch(e) {
+        // rAF error — bail out gracefully
+        console.warn('[SAO] rAF error, finishing animation:', e.message);
+        canvas.remove();
+        if (scaleTarget) { scaleTarget.style.transform = ''; scaleTarget.style.transformOrigin = ''; scaleTarget.style.transition = ''; }
+        if (onComplete) onComplete();
+      }
     } else {
       canvas.remove();
       // Clean up scale target inline styles
@@ -238,6 +247,13 @@ export function saoExplosion({ scaleTarget, onComplete } = {}) {
         scaleTarget.style.transformOrigin = '';
         scaleTarget.style.transition = '';
       }
+      if (onComplete) onComplete();
+    }
+    } catch(e) {
+      // Rendering error — clean up gracefully
+      console.warn('[SAO] animate error, finishing animation:', e.message);
+      canvas.remove();
+      if (scaleTarget) { scaleTarget.style.transform = ''; scaleTarget.style.transformOrigin = ''; scaleTarget.style.transition = ''; }
       if (onComplete) onComplete();
     }
   }

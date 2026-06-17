@@ -23,6 +23,19 @@ if sys.stdout and hasattr(sys.stdout, 'buffer'):
     sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
 logging.basicConfig(level=logging.INFO, format='[Bridge] %(message)s')
 
+import re
+
+def _safe_int(val, default=0):
+    """Safely convert value to int. Handles AI garbage like '2（初步信任）' → 2."""
+    try:
+        if isinstance(val, str):
+            m = re.match(r'^(-?\d+)', val)
+            return int(m.group(1)) if m else default
+        return int(val)
+    except (ValueError, TypeError):
+        return default
+
+
 BASE = Path(__file__).parent / '.workbuddy'
 QUEUE_DIR = BASE / 'ai_queue'
 RESP_DIR = BASE / 'ai_responses'
@@ -636,8 +649,8 @@ def generate_story():
             recent = history[-5:]
             hist_text = '\n'.join(f'第{i+1}次选择了：{h["choice"]}' for i, h in enumerate(recent))
 
-        # Build existing relations string for context
-        relations_str = ', '.join(f'{k}(亲密度{int(v)})' for k,v in player.get('relations',{}).items()) or '无'
+        # Build existing relations string for context (uses module-level _safe_int for AI garbage defense)
+        relations_str = ', '.join(f'{k}(亲密度{_safe_int(v)})' for k,v in player.get('relations',{}).items()) or '无'
         skills_str = ', '.join(s['name'] for s in player.get('skills', [])) or '无'
         items_str = ', '.join(f'{i["name"]}x{i.get("qty",1)}' for i in player.get('items', [])) or '无'
 
@@ -1023,7 +1036,7 @@ def generate_story_stream():
             'factions': data.get('factions', ''), 'power_system': data.get('power_system', ''),
             'player': player, 'choice': choice,
             'chapter': data.get('chapter', 1), 'scene': data.get('scene', 1),
-            'relations_str': ', '.join(f'{k}({int(v)})' for k,v in player.get('relations',{}).items()) or '无',
+            'relations_str': ', '.join(f'{k}({_safe_int(v)})' for k,v in player.get('relations',{}).items()) or '无',
             'skills_str': ', '.join(s['name'] for s in player.get('skills', [])) or '无',
             'items_str': ', '.join(f'{i["name"]}x{i.get("qty",1)}' for i in player.get('items', [])) or '无',
             'stats_context': '', 'style_context': '',
@@ -1286,7 +1299,7 @@ def _parse_choice_line(line, re_mod):
             for op in ['≥','>=','>']:
                 if op in req_str:
                     rname, rval = req_str.split(op, 1)
-                    requires[rname.strip()] = int(rval.strip())
+                    requires[rname.strip()] = _safe_int(rval.strip())
                     break
             continue
         for sub in re_mod.split(r'[，,、]', eff):
@@ -1333,10 +1346,10 @@ def _parse_single_effect(eff, effects):
         elif key == '关系':
             if '+' in val:
                 parts = val.rsplit('+', 1)
-                effects.setdefault('relations', {})[parts[0].strip()] = int(parts[1].strip())
+                effects.setdefault('relations', {})[parts[0].strip()] = _safe_int(parts[1].strip())
             elif '-' in val:
                 parts = val.rsplit('-', 1)
-                effects.setdefault('relations', {})[parts[0].strip()] = -int(parts[1].strip())
+                effects.setdefault('relations', {})[parts[0].strip()] = -_safe_int(parts[1].strip())
 
 
 def _parse_status_updates(raw):
@@ -1385,10 +1398,10 @@ def _parse_status_updates(raw):
                     part = part.strip()
                     if '+' in part:
                         n, v = part.rsplit('+', 1)
-                        changes[n.strip()] = int(v)
+                        changes[n.strip()] = _safe_int(v)
                     elif '-' in part:
                         n, v = part.rsplit('-', 1)
-                        changes[n.strip()] = -int(v)
+                        changes[n.strip()] = -_safe_int(v)
                 if changes:
                     updates['relation_changes'] = changes
             elif key == '新技能':
